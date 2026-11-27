@@ -29,7 +29,7 @@ $back = $isEdit ? url('transferts.show', ['id' => $d['id']]) : url('transferts.i
                 <?php if (!$isEdit && can('transferts.validate') && App\Core\Scope::chefOfService()): ?>
                 <div class="form-check"><input class="form-check-input" type="checkbox" name="valider" value="1" id="valider"><label class="form-check-label" for="valider">Valider immédiatement (si je suis le chef du service source)</label></div>
                 <?php endif; ?>
-                <div class="form-text"><i class="bi bi-info-circle"></i> La demande sera validée, rejetée ou annulée par le <strong>chef du service</strong> du local source.</div>
+                <div class="form-text text-danger fw-bold"><i class="bi bi-info-circle"></i> La demande sera validée, rejetée ou annulée par le chef du service du local source.</div>
             </div></div>
             <button class="btn btn-primary btn-lg w-100"><i class="bi bi-<?= $isEdit ? 'check-lg' : 'send' ?>"></i> <?= $isEdit ? 'Enregistrer les modifications' : 'Enregistrer le transfert' ?></button>
             <?php if ($isEdit): ?><a class="btn btn-outline-secondary w-100 mt-2" href="<?= e($back) ?>">Annuler</a><?php endif; ?>
