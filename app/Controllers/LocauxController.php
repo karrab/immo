@@ -28,10 +28,7 @@ final class LocauxController extends Controller
     /** Décode la colonne occupants en [[id, nom, type], ...]. */
     public static function occupants(?string $raw): array
     {
-        if ($raw === null || $raw === '') {
-            return [];
-        }
-        return array_map(static fn($o) => array_pad(explode('|', $o, 3), 3, 'employe'), explode(';;', $raw));
+        return Ref::decodeOccupants($raw);
     }
 
     private function filters(): array
@@ -145,13 +142,65 @@ final class LocauxController extends Controller
     public function create(): void
     {
         $this->authorize('locaux.create');
-        $this->render('locaux/form', ['title' => 'Nouveau local', 'item' => ['type' => 'bureau', 'actif' => 1], 'errors' => []]);
+        $this->renderForm('Nouveau local', ['type' => 'bureau', 'actif' => 1, 'occupants' => []], []);
     }
 
     public function edit(): void
     {
         $this->authorize('locaux.edit');
-        $this->render('locaux/form', ['title' => 'Modifier le local', 'item' => $this->find((int) $this->qint('id')), 'errors' => []]);
+        $item = $this->find((int) $this->qint('id'));
+        $item['occupants'] = $this->currentOccupants((int) $item['id']);
+        $this->renderForm('Modifier le local', $item, []);
+    }
+
+    /** Ids des employés actifs occupant actuellement le local. */
+    private function currentOccupants(int $localId): array
+    {
+        return array_map('intval', array_column(
+            Database::all('SELECT id FROM employes WHERE local_id = ? AND actif = 1', [$localId]), 'id'));
+    }
+
+    /** Employés actifs d'un service (+ éventuels occupants actuels d'un autre service). */
+    private function candidats(?int $serviceId, array $extraIds = []): array
+    {
+        $w = [];
+        $p = [];
+        if ($serviceId) {
+            $w[] = 'e.service_id = ?';
+            $p[] = $serviceId;
+        }
+        if ($extraIds) {
+            $w[] = 'e.id IN (' . implode(',', array_fill(0, count($extraIds), '?')) . ')';
+            array_push($p, ...$extraIds);
+        }
+        if (!$w) {
+            return [];
+        }
+        return Database::all(
+            "SELECT e.id, e.matricule, CONCAT(e.nom, ' ', e.prenom) AS nom_complet, e.type, e.local_id, l.code AS local_code
+               FROM employes e LEFT JOIN locaux l ON l.id = e.local_id
+              WHERE e.actif = 1 AND (" . implode(' OR ', $w) . ') ORDER BY e.nom, e.prenom', $p);
+    }
+
+    private function renderForm(string $title, array $item, array $errors): void
+    {
+        $this->render('locaux/form', ['title' => $title, 'item' => $item, 'errors' => $errors,
+            'candidats' => $this->candidats($item['service_id'] ?? null, $item['occupants'] ?? [])]);
+    }
+
+    /** JSON : employés actifs du service choisi (liste « Occupants » du formulaire). */
+    public function employes(): void
+    {
+        if (!can('locaux.create') && !can('locaux.edit')) {
+            $this->json(['error' => 'Accès refusé'], 403);
+        }
+        $localId = (int) ($this->qint('local_id') ?? 0);
+        $this->json(array_map(static fn($e) => [
+            'value' => (int) $e['id'],
+            'text'  => $e['nom_complet'] . ' (' . $e['matricule'] . ')',
+            'chef'  => $e['type'] === 'chef_service',
+            'local' => $e['local_id'] && (int) $e['local_id'] !== $localId ? $e['local_code'] : null,
+        ], $this->candidats($this->qint('service_id'))));
     }
 
     public function store(): void
@@ -181,20 +230,44 @@ final class LocauxController extends Controller
             'description' => $this->str('description', 255),
             'actif'       => empty($_POST['actif']) ? 0 : 1,
         ];
+        $occupants = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['occupants'] ?? [])))));
+        $avant = $id ? $this->currentOccupants($id) : [];
         $e = [];
         if (!preg_match('/^[A-Z0-9_\-\/.]{1,30}$/', $d['code'])) $e['code'] = 'Code obligatoire (lettres, chiffres, - _ / .).';
         if (!$d['nom']) $e['nom'] = 'Nom obligatoire.';
         if ($d['service_id'] && !in_array($d['service_id'], array_column(Ref::services(), 'id'))) $e['service_id'] = 'Service invalide.';
+        // Occupants : employés actifs du service choisi (ou déjà occupants de ce local)
+        $autorises = array_map('intval', array_column($this->candidats($d['service_id'], $avant), 'id'));
+        if (array_diff($occupants, $autorises)) {
+            $e['occupants'] = $d['service_id'] ? 'Les occupants doivent être des employés actifs du service choisi.' : 'Choisissez d\'abord le service du local.';
+        }
         if (!$e) {
             try {
-                if ($id) {
-                    Database::update('locaux', $d, 'id = ?', [$id]);
-                    Audit::log('modification', 'locaux', $id, 'Modification du local ' . $d['code'], Audit::diff($before, $d));
-                } else {
-                    $id = Database::insert('locaux', $d);
-                    Audit::log('creation', 'locaux', $id, 'Création du local ' . $d['code'], $d);
-                }
-                Cache::invalidate('locaux', 'biens');
+                $id = Database::transaction(function () use ($id, $d, $occupants, $avant, $before) {
+                    if ($id) {
+                        Database::update('locaux', $d, 'id = ?', [$id]);
+                    } else {
+                        $id = Database::insert('locaux', $d);
+                    }
+                    // Les occupants retirés n'ont plus de bureau ; les nouveaux sont rattachés à celui-ci
+                    $retires = array_values(array_diff($avant, $occupants));
+                    $ajoutes = array_values(array_diff($occupants, $avant));
+                    if ($retires) {
+                        Database::run('UPDATE employes SET local_id = NULL WHERE local_id = ? AND id IN (' . implode(',', array_fill(0, count($retires), '?')) . ')', [$id, ...$retires]);
+                    }
+                    if ($ajoutes) {
+                        Database::run('UPDATE employes SET local_id = ? WHERE id IN (' . implode(',', array_fill(0, count($ajoutes), '?')) . ')', [$id, ...$ajoutes]);
+                    }
+                    $data = $before ? Audit::diff($before, $d) : $d;
+                    if ($retires || $ajoutes) {
+                        $noms = static fn(array $ids) => $ids ? array_column(Database::all(
+                            "SELECT CONCAT(nom, ' ', prenom) AS n FROM employes WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids), 'n') : [];
+                        $data['occupants'] = ['retirés' => $noms($retires), 'ajoutés' => $noms($ajoutes)];
+                    }
+                    Audit::log($before ? 'modification' : 'creation', 'locaux', $id, ($before ? 'Modification' : 'Création') . ' du local ' . $d['code'], $data);
+                    return $id;
+                });
+                Cache::invalidate('locaux', 'biens', 'employes');
                 flash('success', 'Local enregistré.');
                 $this->redirect('locaux.show', ['id' => $id]);
             } catch (\PDOException $ex) {
@@ -202,7 +275,7 @@ final class LocauxController extends Controller
                 $e['code'] = 'Ce code existe déjà.';
             }
         }
-        $this->render('locaux/form', ['title' => $id ? 'Modifier le local' : 'Nouveau local', 'item' => $d + ['id' => $id], 'errors' => $e]);
+        $this->renderForm($id ? 'Modifier le local' : 'Nouveau local', $d + ['id' => $id, 'occupants' => $occupants], $e);
     }
 
     public function delete(): void

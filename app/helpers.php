@@ -223,3 +223,11 @@ function partial(string $name, array $data = []): string
 {
     return App\Core\View::fetch('partials/' . $name, $data);
 }
+
+/** Libellé d'un employé proposé comme occupant d'un local. */
+function locaux_candidat_label(array $c, int $localId = 0): string
+{
+    return $c['nom_complet'] . ' (' . $c['matricule'] . ')'
+        . ($c['type'] === 'chef_service' ? ' — chef de service' : '')
+        . ($c['local_id'] && (int) $c['local_id'] !== $localId ? ' — actuellement en ' . $c['local_code'] : '');
+}

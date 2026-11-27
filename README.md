@@ -138,6 +138,11 @@ est exposé. Un administrateur ne peut ni supprimer, ni désactiver, ni rétrogr
 * Un seul chef par service (colonne générée `chef_service_id` + index UNIQUE). Changer de chef depuis la fiche
   service rétrograde automatiquement l'ancien chef.
 * Validation, rejet et annulation d'un transfert : uniquement le chef du service du local source.
+* Les occupants d'un local se choisissent parmi les employés **du service du local** (liste filtrée et
+  recherchable). Le transfert se décrit par ses locaux « code — occupant » : **remis par** = occupant du local de
+  départ, **reçu par / nouveau détenteur** = occupant du local d'arrivée, services et chefs déduits des locaux.
+  Si un local a plusieurs occupants, on retient le chef de service présent ; sinon (local partagé ou libre) les
+  biens arrivent sans détenteur. Ces noms sont figés à la demande pour que le bon reste exact.
 * Un chef ne peut transférer que des biens de son périmètre.
 * Le local d'un bien ne se modifie pas dans sa fiche : il passe par un **transfert** (traçabilité).
 * Un bien ne peut figurer que dans un seul transfert en attente ; à la validation on vérifie qu'il est

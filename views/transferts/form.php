@@ -1,4 +1,6 @@
-<?php use App\Core\Ref; $d = $data; $locaux = Ref::pairs(Ref::locaux(), [Ref::class, 'localLabel']);
+<?php use App\Core\Ref; $d = $data;
+$infos = Ref::locauxOccupants();                       // id => local, service, chef, occupants
+$locaux = array_map(static fn($l) => $l['label'], $infos); // « code — occupant(s) »
 $isEdit = !empty($d['id']);
 $back = $isEdit ? url('transferts.show', ['id' => $d['id']]) : url('transferts.index'); ?>
 <?= partial('page_header', ['title' => $title, 'icon' => $isEdit ? 'pencil-square' : 'arrow-left-right', 'actions' => '<a class="btn btn-outline-secondary" href="' . e($back) . '"><i class="bi bi-arrow-left"></i> Retour</a>']) ?>
@@ -11,25 +13,15 @@ $back = $isEdit ? url('transferts.show', ['id' => $d['id']]) : url('transferts.i
     <div class="row g-3">
         <div class="col-xl-4">
             <div class="card mb-3"><div class="card-header"><i class="bi bi-signpost-split me-1"></i> Mouvement</div><div class="card-body">
-                <div class="mb-3"><label class="form-label">Local source (bureau de départ) *</label>
-                    <select class="form-select<?= invalid($errors, 'local_source_id') ?>" name="local_source_id" id="local_source_id" required><?= options($locaux, $d['local_source_id'] ?? null, '— Choisir —') ?></select>
+                <div class="mb-2"><label class="form-label">Local source (bureau de départ) *</label>
+                    <select class="form-select js-select<?= invalid($errors, 'local_source_id') ?>" name="local_source_id" id="local_source_id" required placeholder="Rechercher un code ou un occupant…"><?= options($locaux, $d['local_source_id'] ?? null, '— Choisir —') ?></select>
                     <?= field_error($errors, 'local_source_id') ?></div>
+                <div class="small border rounded bg-body-tertiary p-2 mb-2 d-none" id="infoSource"></div>
                 <div class="text-center text-primary fs-4"><i class="bi bi-arrow-down"></i></div>
-                <div class="mb-3"><label class="form-label">Local destination (bureau d'arrivée) *</label>
-                    <select class="form-select<?= invalid($errors, 'local_destination_id') ?>" name="local_destination_id" required><?= options($locaux, $d['local_destination_id'] ?? null, '— Choisir —') ?></select>
+                <div class="mb-2"><label class="form-label">Local destination (bureau d'arrivée) *</label>
+                    <select class="form-select js-select<?= invalid($errors, 'local_destination_id') ?>" name="local_destination_id" id="local_destination_id" required placeholder="Rechercher un code ou un occupant…"><?= options($locaux, $d['local_destination_id'] ?? null, '— Choisir —') ?></select>
                     <?= field_error($errors, 'local_destination_id') ?></div>
-                <div class="mb-3"><label class="form-label">Nouvel employé détenteur</label>
-                    <select class="form-select js-select<?= invalid($errors, 'employe_destination_id') ?>" name="employe_destination_id"><?= options(Ref::pairs(Ref::employes(), static fn($e) => $e['nom_complet'] . ' (' . $e['matricule'] . ')'), $d['employe_destination_id'] ?? null, '— Aucun (biens non affectés) —') ?></select>
-                    <?= field_error($errors, 'employe_destination_id') ?>
-                    <div class="form-text">À la validation, les biens seront affectés à cet employé (ou désaffectés si vide).</div></div>
-                <div class="row g-2 mb-3">
-                    <div class="col-sm-6"><label class="form-label">Remis par</label>
-                        <select class="form-select js-select<?= invalid($errors, 'remis_par_id') ?>" name="remis_par_id"><?= options(Ref::pairs(Ref::employes(), static fn($e) => $e['nom_complet'] . ' (' . $e['matricule'] . ')'), $d['remis_par_id'] ?? null, '— À compléter —') ?></select>
-                        <?= field_error($errors, 'remis_par_id') ?><div class="form-text">Côté local source.</div></div>
-                    <div class="col-sm-6"><label class="form-label">Reçu par</label>
-                        <select class="form-select js-select<?= invalid($errors, 'recu_par_id') ?>" name="recu_par_id"><?= options(Ref::pairs(Ref::employes(), static fn($e) => $e['nom_complet'] . ' (' . $e['matricule'] . ')'), $d['recu_par_id'] ?? null, '— Nouveau détenteur —') ?></select>
-                        <?= field_error($errors, 'recu_par_id') ?><div class="form-text">Côté local destination.</div></div>
-                </div>
+                <div class="small border rounded bg-body-tertiary p-2 mb-3 d-none" id="infoDest"></div>
                 <div class="mb-3"><label class="form-label">Date du transfert *</label>
                     <input type="date" class="form-control<?= invalid($errors, 'date_transfert') ?>" name="date_transfert" value="<?= e($d['date_transfert'] ?? '') ?>" required><?= field_error($errors, 'date_transfert') ?></div>
                 <div class="mb-3"><label class="form-label">Motif *</label>
@@ -109,5 +101,32 @@ $back = $isEdit ? url('transferts.show', ['id' => $d['id']]) : url('transferts.i
         count();
     });
     load(true);
+})();
+</script>
+<script>
+// Infos déduites du local choisi : service, chef, occupant (remis par / reçu par)
+(() => {
+    const infos = <?= json_encode(array_map(static fn($l) => [
+        'code' => $l['code'], 'nom' => $l['nom'], 'service' => $l['service'], 'chef' => $l['chef'],
+        'occupants' => array_map(static fn($o) => $o[1], $l['occupants']),
+        'principal' => $l['principal'][1] ?? null,
+    ], $infos), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const line = (label, value, muted) => `<div><span class="text-body-secondary">${label} :</span> ${value ? '<strong>' + esc(value) + '</strong>' : '<em class="text-body-secondary">' + muted + '</em>'}</div>`;
+    function render(selectId, boxId, depart) {
+        const l = infos[document.getElementById(selectId).value], box = document.getElementById(boxId);
+        if (!l) { box.classList.add('d-none'); return; }
+        const occ = l.occupants.length ? l.occupants.join(', ') : '';
+        box.innerHTML = `<div class="fw-semibold mb-1">${esc(l.code)} — ${esc(l.nom)}</div>`
+            + line('Service', l.service, 'aucun')
+            + line(depart ? 'Chef de service (validation)' : 'Chef du service de réception', l.chef, depart ? 'aucun — validation par l\'administrateur' : 'aucun')
+            + line('Occupant(s)', occ, 'local libre')
+            + line(depart ? 'Remis par' : 'Reçu par — nouveau détenteur', l.principal,
+                   depart ? 'non déterminé' : (l.occupants.length ? 'plusieurs occupants : biens sans détenteur' : 'local libre : biens sans détenteur'));
+        box.classList.remove('d-none');
+    }
+    const bind = (sel, box, depart) => { document.getElementById(sel).addEventListener('change', () => render(sel, box, depart)); render(sel, box, depart); };
+    bind('local_source_id', 'infoSource', true);
+    bind('local_destination_id', 'infoDest', false);
 })();
 </script>

@@ -24,9 +24,9 @@ $actions = ($chefSid ? '<a class="btn ' . ($f['a_valider'] ? 'btn-warning' : 'bt
         <tr>
             <td class="fw-semibold text-nowrap"><a href="<?= e(url('transferts.show', ['id' => $t['id']])) ?>"><?= e($t['numero']) ?></a></td>
             <td class="text-nowrap"><?= date_fr($t['date_transfert']) ?></td>
-            <td class="small"><?= e($t['source_code']) ?><div class="text-body-secondary"><?= e($t['source_nom']) ?></div></td>
+            <td class="small text-nowrap"><?= e($t['source_code']) ?> — <?= e($t['remis_par']) ?: '<span class="text-body-secondary">' . e($t['source_nom']) . '</span>' ?></td>
             <td><i class="bi bi-arrow-right text-primary"></i></td>
-            <td class="small"><?= e($t['dest_code']) ?><div class="text-body-secondary"><?= e($t['dest_nom']) ?></div></td>
+            <td class="small text-nowrap"><?= e($t['dest_code']) ?> — <?= e($t['recu_par']) ?: '<span class="text-body-secondary">' . e($t['dest_nom']) . '</span>' ?></td>
             <td class="text-end"><?= (int) $t['nb_biens'] ?></td>
             <td class="small"><?= e($t['motif']) ?></td>
             <td><?= badge(STATUTS_TRANSFERT, $t['statut']) ?></td>

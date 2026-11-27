@@ -9,11 +9,23 @@ $actions .= '<a class="btn btn-outline-secondary" href="' . e(url('transferts.in
 <?= partial('page_header', ['title' => 'Transfert ' . $t['numero'], 'icon' => 'arrow-left-right', 'actions' => $actions]) ?>
 <div class="row g-3">
     <div class="col-xl-8">
+<?php
+$bloc = static function (string $titre, string $code, string $nom, ?string $service, array $occ, string $occLabel, ?string $chef, string $chefLabel): string {
+    return '<div class="small text-uppercase text-body-secondary fw-semibold">' . e($titre) . '</div>'
+        . '<div class="fs-5 fw-semibold">' . e($code) . ' — ' . ($occ ? e(implode(', ', $occ)) : '<span class="text-body-secondary">libre</span>') . '</div>'
+        . '<div class="text-body-secondary mb-2">' . e($nom) . '</div>'
+        . '<dl class="fiche small mb-0">'
+        . '<dt>Service</dt><dd>' . (e($service) ?: '—') . '</dd>'
+        . '<dt>' . e($occLabel) . '</dt><dd>' . ($occ ? e(implode(', ', $occ)) : '<em class="text-body-secondary">aucun</em>') . '</dd>'
+        . '<dt>' . e($chefLabel) . '</dt><dd>' . ($chef ? '<i class="bi bi-person-badge text-primary"></i> ' . e($chef) : '<em class="text-body-secondary">aucun chef désigné</em>') . '</dd>'
+        . '</dl>';
+};
+?>
         <div class="card mb-3"><div class="card-body">
-            <div class="row align-items-center text-center g-3">
-                <div class="col-md-5"><div class="small text-body-secondary">Local source</div><div class="fs-5 fw-semibold"><?= e($t['source_code']) ?></div><div><?= e($t['source_nom']) ?></div></div>
-                <div class="col-md-2 fs-1 text-primary"><i class="bi bi-arrow-right-circle"></i></div>
-                <div class="col-md-5"><div class="small text-body-secondary">Local destination</div><div class="fs-5 fw-semibold"><?= e($t['dest_code']) ?></div><div><?= e($t['dest_nom']) ?></div></div>
+            <div class="row g-3 align-items-center">
+                <div class="col-md-5"><?= $bloc('Départ', $t['source_code'], $t['source_nom'], $t['source_service'], $occSrc, 'Remis par (occupant)', $t['chef_source'], 'Chef de service — validation') ?></div>
+                <div class="col-md-2 text-center fs-1 text-primary"><i class="bi bi-arrow-right-circle"></i></div>
+                <div class="col-md-5"><?= $bloc('Arrivée', $t['dest_code'], $t['dest_nom'], $t['dest_service'], $occDst, 'Reçu par — nouveau détenteur', $t['chef_dest'], 'Chef du service de réception') ?></div>
             </div>
         </div></div>
         <div class="card"><div class="card-header d-flex justify-content-between"><span><i class="bi bi-box-seam me-1"></i> Biens transférés (<?= (int) $t['nb_biens'] ?>)</span><span>Valeur : <strong><?= money($valeur) ?></strong></span></div>
@@ -33,11 +45,6 @@ $actions .= '<a class="btn btn-outline-secondary" href="' . e(url('transferts.in
             <div class="card-body"><dl class="fiche mb-0">
                 <dt>Date du transfert</dt><dd><?= date_fr($t['date_transfert']) ?></dd>
                 <dt>Motif</dt><dd><?= e($t['motif']) ?></dd>
-                <dt>Nouveau détenteur</dt><dd><?= e($t['employe_dest']) ?: '—' ?></dd>
-                <dt>Service source</dt><dd><?= e($t['source_service']) ?: '—' ?></dd>
-                <dt>Remis par</dt><dd><?= e($t['remis_par']) ?: '<span class="text-body-secondary">—</span>' ?></dd>
-                <dt>Reçu par</dt><dd><?= e($t['recu_par']) ?: '<span class="text-body-secondary">—</span>' ?></dd>
-                <dt>Chef du service de réception</dt><dd><?= $t['chef_dest'] ? e($t['chef_dest']) . ' <span class="small text-body-secondary">(' . e($t['dest_service']) . ')</span>' : '<span class="text-body-secondary">' . ($t['dest_service'] ? 'Aucun chef — ' . e($t['dest_service']) : '—') . '</span>' ?></dd>
                 <dt>Validateur</dt><dd><?php if ($t['chef_source']): ?><i class="bi bi-person-badge text-primary"></i> <?= e($t['chef_source']) ?> <span class="small text-body-secondary">(chef de service)</span>
                     <?php else: ?><span class="text-warning-emphasis">Aucun chef désigné — administrateur</span><?php endif; ?></dd>
                 <dt>Demandé par</dt><dd><?= e($t['demandeur']) ?> <span class="small text-body-secondary">le <?= datetime_fr($t['created_at']) ?></span></dd>

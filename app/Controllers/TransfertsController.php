@@ -103,8 +103,8 @@ final class TransfertsController extends Controller
         $rows = Database::all(self::SELECT . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY t.id DESC LIMIT ' . (int) config('app.export_max'), $p);
         Audit::log('export', 'transferts', null, 'Export de la liste des transferts (' . count($rows) . ' lignes)');
         if (($_GET['format'] ?? 'pdf') === 'csv') {
-            Csv::stream('transferts_' . date('Ymd') . '.csv', ['Numéro', 'Date', 'Source', 'Service source', 'Destination', 'Employé destinataire', 'Nb biens', 'Motif', 'Statut', 'Demandé par', 'Traité par'],
-                array_map(static fn($r) => [$r['numero'], date_fr($r['date_transfert']), $r['source_code'], $r['source_service'], $r['dest_code'], $r['employe_dest'],
+            Csv::stream('transferts_' . date('Ymd') . '.csv', ['Numéro', 'Date', 'Source', 'Service source', 'Remis par', 'Destination', 'Service destination', 'Reçu par (détenteur)', 'Nb biens', 'Motif', 'Statut', 'Demandé par', 'Traité par'],
+                array_map(static fn($r) => [$r['numero'], date_fr($r['date_transfert']), $r['source_code'], $r['source_service'], $r['remis_par'], $r['dest_code'], $r['dest_service'], $r['recu_par'],
                     $r['nb_biens'], $r['motif'], label(STATUTS_TRANSFERT, $r['statut']), $r['demandeur'], $r['traitant']], $rows));
         }
         $html = View::render('pdf/transferts_liste', ['title' => 'Liste des transferts', 'rows' => $rows], 'layout/pdf');
@@ -158,24 +158,20 @@ final class TransfertsController extends Controller
         $d = [
             'local_source_id'        => $this->int('local_source_id'),
             'local_destination_id'   => $this->int('local_destination_id'),
-            'employe_destination_id' => $this->int('employe_destination_id'),
-            'remis_par_id'           => $this->int('remis_par_id'),
-            'recu_par_id'            => $this->int('recu_par_id'),
             'date_transfert'         => $this->date('date_transfert'),
             'motif'                  => $this->str('motif', 255),
         ];
-        // Par défaut, le nouveau détenteur réceptionne les biens
-        $d['recu_par_id'] ??= $d['employe_destination_id'];
         $biens = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['biens'] ?? [])))));
-        $locaux = array_column(Ref::locaux(), 'id');
+        $locaux = Ref::locauxOccupants();
         $e = [];
-        $empIds = array_column(Ref::employes(), 'id');
-        if ($d['remis_par_id'] && !in_array($d['remis_par_id'], $empIds)) $e['remis_par_id'] = 'Employé invalide.';
-        if ($d['recu_par_id'] && !in_array($d['recu_par_id'], $empIds)) $e['recu_par_id'] = 'Employé invalide.';
-        if (!in_array($d['local_source_id'], $locaux)) $e['local_source_id'] = 'Choisissez le local source.';
-        if (!in_array($d['local_destination_id'], $locaux)) $e['local_destination_id'] = 'Choisissez le local de destination.';
+        if (!isset($locaux[$d['local_source_id']])) $e['local_source_id'] = 'Choisissez le local source.';
+        if (!isset($locaux[$d['local_destination_id']])) $e['local_destination_id'] = 'Choisissez le local de destination.';
         if ($d['local_source_id'] && $d['local_source_id'] === $d['local_destination_id']) $e['local_destination_id'] = 'La destination doit être différente de la source.';
-        if ($d['employe_destination_id'] && !in_array($d['employe_destination_id'], array_column(Ref::employes(), 'id'))) $e['employe_destination_id'] = 'Employé invalide.';
+        // Remis par / reçu par / nouveau détenteur : déduits des occupants des locaux (figés à la demande)
+        $principal = static fn(?int $lid) => isset($locaux[$lid]['principal']) ? (int) $locaux[$lid]['principal'][0] : null;
+        $d['remis_par_id'] = $principal($d['local_source_id']);
+        $d['recu_par_id'] = $principal($d['local_destination_id']);
+        $d['employe_destination_id'] = $d['recu_par_id'];
         if (!$d['date_transfert']) $e['date_transfert'] = 'Date invalide.';
         if (!$d['motif']) $e['motif'] = 'Le motif est obligatoire.';
         if (!$biens) $e['biens'] = 'Sélectionnez au moins un bien à transférer.';
@@ -386,6 +382,14 @@ final class TransfertsController extends Controller
                   LEFT JOIN employes es ON es.id = tl.employe_source_id";
     }
 
+    /** Noms affichés pour « remis par » / « reçu par » : occupant retenu à la demande, sinon occupants actuels du local. */
+    private function occupantsOf(array $t): array
+    {
+        $locaux = Ref::locauxOccupants();
+        $noms = static fn($lid, ?string $snap) => $snap ? [$snap] : array_map(static fn($o) => $o[1], $locaux[(int) $lid]['occupants'] ?? []);
+        return [$noms($t['local_source_id'], $t['remis_par']), $noms($t['local_destination_id'], $t['recu_par'])];
+    }
+
     public function show(): void
     {
         $this->authorize('transferts.view');
@@ -393,7 +397,8 @@ final class TransfertsController extends Controller
         $lignes = $this->keyset($this->lignesSelect(), ['tl.transfert_id = ?'], [$t['id']], 'b.code_inventaire', 'code_inventaire', 'b.id', 'ASC');
         $valeur = (float) Database::value('SELECT COALESCE(SUM(b.valeur_acquisition),0) FROM transfert_lignes tl JOIN biens b ON b.id = tl.bien_id WHERE tl.transfert_id = ?', [$t['id']]);
         $this->render('transferts/show', ['title' => 'Transfert ' . $t['numero'], 't' => $t, 'lignes' => $lignes, 'valeur' => $valeur,
-            'canProcess' => $this->canProcess($t), 'canEdit' => $this->canEdit($t), 'canUnvalidate' => $this->canUnvalidate($t)]);
+            'canProcess' => $this->canProcess($t), 'canEdit' => $this->canEdit($t), 'canUnvalidate' => $this->canUnvalidate($t)]
+            + array_combine(['occSrc', 'occDst'], $this->occupantsOf($t)));
     }
 
     public function pdf(): void
@@ -402,7 +407,8 @@ final class TransfertsController extends Controller
         $t = $this->find((int) $this->qint('id'));
         $lignes = Database::all($this->lignesSelect() . ' WHERE tl.transfert_id = ? ORDER BY b.code_inventaire', [$t['id']]);
         Audit::log('impression', 'transferts', (int) $t['id'], 'Impression du bon de transfert ' . $t['numero']);
-        $html = View::render('pdf/transfert_bon', ['title' => 'Bon de transfert ' . $t['numero'], 't' => $t, 'lignes' => $lignes], 'layout/pdf');
+        $html = View::render('pdf/transfert_bon', ['title' => 'Bon de transfert ' . $t['numero'], 't' => $t, 'lignes' => $lignes]
+            + array_combine(['occSrc', 'occDst'], $this->occupantsOf($t)), 'layout/pdf');
         Pdf::stream($html, 'bon_' . $t['numero'] . '.pdf', 'portrait', !empty($_GET['inline']));
     }
 

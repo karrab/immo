@@ -194,7 +194,7 @@ final class EmployesController extends Controller
                     $id = Database::insert('employes', $d);
                     Audit::log('creation', 'employes', $id, 'Création employé ' . $d['matricule'], $d);
                 }
-                Cache::invalidate('employes', 'biens', 'services');
+                Cache::invalidate('employes', 'biens', 'services', 'locaux');
                 flash('success', 'Employé enregistré.');
                 $this->redirect('employes.show', ['id' => $id]);
             } catch (\PDOException $ex) {

@@ -184,7 +184,7 @@ final class ServicesController extends Controller
                         Audit::log('creation', 'services', $id, 'Création service ' . $d['code'], $d);
                     }
                 });
-                Cache::invalidate('services', 'employes');
+                Cache::invalidate('services', 'employes', 'locaux');
                 flash('success', 'Service enregistré.');
                 $this->redirect('services.show', ['id' => $id]);
             } catch (\PDOException $ex) {

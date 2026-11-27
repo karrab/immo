@@ -1,12 +1,21 @@
 <?php $total = array_sum(array_map(static fn($l) => (float) $l['valeur_acquisition'], $lignes)); ?>
 <h1>Bon de transfert n° <?= e($t['numero']) ?></h1>
+<?php
+$occ = static fn(array $noms) => $noms ? implode(', ', $noms) : '—';
+?>
 <table class="kv">
     <tr><td class="k">Date du transfert</td><td><?= date_fr($t['date_transfert']) ?></td><td class="k">Statut</td><td><?= e(label(STATUTS_TRANSFERT, $t['statut'])) ?></td></tr>
-    <tr><td class="k">Local source</td><td><?= e($t['source_code'] . ' — ' . $t['source_nom']) ?></td><td class="k">Local destination</td><td><?= e($t['dest_code'] . ' — ' . $t['dest_nom']) ?></td></tr>
-    <tr><td class="k">Nouveau détenteur</td><td><?= e($t['employe_dest']) ?: '—' ?></td><td class="k">Motif</td><td><?= e($t['motif']) ?></td></tr>
-    <tr><td class="k">Service source</td><td><?= e($t['source_service']) ?></td><td class="k">Service de réception</td><td><?= e($t['dest_service']) ?></td></tr>
-    <tr><td class="k">Remis par</td><td><?= e($t['remis_par']) ?: '—' ?></td><td class="k">Reçu par</td><td><?= e($t['recu_par']) ?: '—' ?></td></tr>
-    <tr><td class="k">Chef service source (validateur)</td><td><?= e($t['chef_source'] ?: 'Administrateur') ?></td><td class="k">Chef service de réception</td><td><?= e($t['chef_dest']) ?: '—' ?></td></tr>
+    <tr><td class="k">Motif</td><td colspan="3"><?= e($t['motif']) ?></td></tr>
+</table>
+<table class="kv" style="margin-top:8px">
+    <tr><td class="k" style="width:18%"></td><td style="width:41%;background:#e9f0fb"><strong>DÉPART</strong></td><td style="width:41%;background:#e9f0fb"><strong>ARRIVÉE</strong></td></tr>
+    <tr><td class="k">Local</td><td><strong><?= e($t['source_code']) ?> — <?= e($occ($occSrc)) ?></strong><br><span class="muted"><?= e($t['source_nom']) ?></span></td>
+        <td><strong><?= e($t['dest_code']) ?> — <?= e($occ($occDst)) ?></strong><br><span class="muted"><?= e($t['dest_nom']) ?></span></td></tr>
+    <tr><td class="k">Service</td><td><?= e($t['source_service']) ?: '—' ?></td><td><?= e($t['dest_service']) ?: '—' ?></td></tr>
+    <tr><td class="k">Occupant</td><td>Remis par : <?= e($occ($occSrc)) ?></td><td>Reçu par (nouveau détenteur) : <?= e($occ($occDst)) ?></td></tr>
+    <tr><td class="k">Chef de service</td><td><?= e($t['chef_source'] ?: 'Aucun — administrateur') ?> <span class="muted">(validation)</span></td><td><?= e($t['chef_dest']) ?: '—' ?> <span class="muted">(réception)</span></td></tr>
+</table>
+<table class="kv" style="margin-top:8px">
     <tr><td class="k">Demandé par</td><td><?= e($t['demandeur']) ?> le <?= datetime_fr($t['created_at']) ?></td><td class="k">Traité par</td><td><?= e($t['traitant']) ?> <?= $t['date_traitement'] ? 'le ' . datetime_fr($t['date_traitement']) : '' ?></td></tr>
     <?php if ($t['commentaire']): ?><tr><td class="k">Commentaire</td><td colspan="3"><?= e($t['commentaire']) ?></td></tr><?php endif; ?>
 </table>
@@ -29,8 +38,8 @@ $sig = static function (string $titre, string $sous, ?string $nom, ?string $fonc
 ?>
 <table class="sign sign2">
     <tr>
-        <?= $sig('Remis par', 'Local source ' . $t['source_code'], $t['remis_par'], $t['remis_par_fonction']) ?>
-        <?= $sig('Reçu par', 'Local destination ' . $t['dest_code'], $t['recu_par'] ?: $t['employe_dest'], $t['recu_par_fonction']) ?>
+        <?= $sig('Remis par', 'Occupant du local de départ ' . $t['source_code'], count($occSrc) === 1 ? $occSrc[0] : null, $t['remis_par'] ? $t['remis_par_fonction'] : null) ?>
+        <?= $sig('Reçu par', 'Occupant du local d\'arrivée ' . $t['dest_code'], count($occDst) === 1 ? $occDst[0] : null, $t['recu_par'] ? $t['recu_par_fonction'] : null) ?>
     </tr>
     <tr>
         <?= $sig('Chef du service source (validation)', $t['source_service'] ?: 'Service source', $t['chef_source']) ?>
