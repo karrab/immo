@@ -29,3 +29,19 @@ pre.json { background: #f8f9fa; padding: 1rem; border-radius: .4rem; max-height:
     main { width: 100% !important; }
     .card { box-shadow: none; border: 1px solid #ddd; }
 }
+
+/* ---------- Page de connexion ---------- */
+.login-page { background: #fff; }
+.login-hero {
+    background:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,.10) 0, transparent 35%),
+        radial-gradient(circle at 85% 80%, rgba(255,255,255,.08) 0, transparent 40%),
+        linear-gradient(135deg, #0d6efd 0%, #0a3d91 60%, #072c6b 100%);
+}
+.login-hero-content { max-width: 760px; }
+.login-logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.4rem; background: rgba(255,255,255,.15); }
+.login-point { display: flex; gap: .85rem; padding: 1rem; border-radius: .75rem; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); }
+.login-point-icon { flex: 0 0 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 1.15rem; background: rgba(255,255,255,.16); }
+.login-quote { border-left: 3px solid rgba(255,255,255,.5); padding: .25rem 0 .25rem 1rem; font-style: italic; opacity: .9; }
+.opacity-90 { opacity: .9; }
+@media (max-width: 991.98px) { .login-hero { min-height: auto; } }

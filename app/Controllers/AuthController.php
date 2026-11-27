@@ -33,7 +33,7 @@ final class AuthController extends Controller
                 }
             }
         }
-        echo View::render('auth/login', ['title' => 'Connexion', 'error' => $error, 'username' => $username], 'layout/guest');
+        echo View::render('auth/login', ['title' => 'Connexion', 'error' => $error, 'username' => $username], 'layout/login');
     }
 
     public function logout(): void
