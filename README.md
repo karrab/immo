@@ -93,6 +93,12 @@ Puis, pour les noms « Remis par » / « Reçu par » du bon de transfert :
 mysql gestimmo < database/migrations/003_transfert_remise.sql
 ```
 
+Puis, pour que les employés consultent la liste des locaux :
+
+```bash
+mysql gestimmo < database/migrations/004_employe_locaux.sql
+```
+
 La racine web doit pointer sur **`public/`** (exemple Nginx : `docker/nginx.conf.example`).
 Copier les réglages de `docker/php.ini` dans la configuration PHP (adapter `opcache.preload`).
 

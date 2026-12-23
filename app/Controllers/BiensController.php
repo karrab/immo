@@ -155,12 +155,13 @@ final class BiensController extends Controller
 
         if (($_GET['format'] ?? 'pdf') === 'csv') {
             Csv::stream('biens_' . date('Ymd_His') . '.csv',
-                ['Code inventaire', 'Désignation', 'Catégorie', 'Marque', 'Modèle', 'N° série', 'Date acquisition', 'Valeur', 'État', 'Statut', 'Local', 'Employé'],
+                ['Code inventaire', 'Désignation', 'Catégorie', 'Marque', 'Modèle', 'N° série', 'Date acquisition', 'Valeur', 'État', 'Statut', 'Local', 'Occupant', 'Détenteur'],
                 array_map(static fn($r) => [
                     $r['code_inventaire'], $r['designation'], $r['categorie'], $r['marque'], $r['modele'], $r['numero_serie'],
-                    date_fr($r['date_acquisition']), number_format((float) $r['valeur_acquisition'], 2, ',', ''),
+                    date_fr($r['date_acquisition']), (float) $r['valeur_acquisition'] > 0 ? number_format((float) $r['valeur_acquisition'], 2, ',', '') : '',
                     label(ETATS_BIEN, $r['etat']), label(STATUTS_BIEN, $r['statut']),
-                    trim(($r['local_code'] ?? '') . ' ' . ($r['local_nom'] ?? '')), $r['employe'],
+                    trim(($r['local_code'] ?? '') . ' ' . ($r['local_nom'] ?? '')),
+                    implode(', ', occupants_local($r['local_id'] ? (int) $r['local_id'] : null)), $r['employe'],
                 ], $rows));
         }
 
@@ -482,11 +483,16 @@ final class BiensController extends Controller
         if ($d['date_mise_service'] && $d['date_acquisition'] && $d['date_mise_service'] < $d['date_acquisition']) {
             $e['date_mise_service'] = "Doit être postérieure à la date d'acquisition.";
         }
-        if ($d['valeur_acquisition'] === null || (float) $d['valeur_acquisition'] < 0) {
+        // Valeur d'acquisition facultative : vide = 0 (affichée « Non renseignée »)
+        $saisie = trim((string) ($_POST['valeur_acquisition'] ?? ''));
+        if ($saisie !== '' && ($d['valeur_acquisition'] === null || (float) $d['valeur_acquisition'] < 0)) {
             $e['valeur_acquisition'] = 'Montant invalide.';
         }
-        if ((float) $d['valeur_residuelle'] < 0 || ($d['valeur_acquisition'] !== null && (float) $d['valeur_residuelle'] > (float) $d['valeur_acquisition'])) {
-            $e['valeur_residuelle'] = "Doit être comprise entre 0 et la valeur d'acquisition.";
+        $d['valeur_acquisition'] ??= '0.00';
+        if ((float) $d['valeur_residuelle'] < 0 || (float) $d['valeur_residuelle'] > (float) $d['valeur_acquisition']) {
+            $e['valeur_residuelle'] = (float) $d['valeur_acquisition'] > 0
+                ? "Doit être comprise entre 0 et la valeur d'acquisition."
+                : "Sans valeur d'acquisition, la valeur résiduelle doit être nulle.";
         }
         if ($d['duree_amortissement'] === null && isset($cats[$d['categorie_id']])) {
             $d['duree_amortissement'] = (int) $cats[$d['categorie_id']]['duree_amortissement'];

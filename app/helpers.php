@@ -138,6 +138,20 @@ function money(mixed $v, bool $withDevise = true): string
     return number_format((float) $v, 2, ',', ' ') . ($withDevise ? ' ' . config('app.devise') : '');
 }
 
+/** Noms des occupants actifs d'un local (via le cache des locaux). */
+function occupants_local(?int $localId): array
+{
+    static $locaux = null;
+    $locaux ??= App\Core\Ref::locauxOccupants();
+    return $localId ? array_map(static fn($o) => $o[1], $locaux[$localId]['occupants'] ?? []) : [];
+}
+
+/** Valeur d'acquisition : « Non renseignée » si elle vaut 0 (champ facultatif). */
+function valeur(mixed $v, bool $withDevise = true): string
+{
+    return (float) $v > 0 ? money($v, $withDevise) : 'Non renseignée';
+}
+
 function date_fr(?string $d): string
 {
     if (!$d) {

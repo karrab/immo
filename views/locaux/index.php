@@ -16,7 +16,7 @@ $actions = (can('locaux.export') ? partial('export', ['route' => 'locaux.export'
     </div>
 </form>
 <div class="card"><div class="table-responsive"><table class="table table-hover mb-0">
-    <thead><tr><th>Code</th><th>Nom</th><th>Type</th><th>Bâtiment / étage</th><th>Service</th><th>Occupants</th><th class="text-end">Biens</th><th class="text-end">Valeur</th><th class="text-end">Actions</th></tr></thead>
+    <thead><tr><th>Code</th><th>Nom</th><th>Type</th><th>Bâtiment / étage</th><th>Service</th><th>Occupants</th><?php if ($voitBiens): ?><th class="text-end">Biens</th><th class="text-end">Valeur</th><?php endif; ?><th class="text-end">Actions</th></tr></thead>
     <tbody>
     <?php foreach ($page['rows'] as $l): ?>
         <tr class="<?= $l['actif'] ? '' : 'text-body-secondary' ?>">
@@ -35,8 +35,10 @@ $actions = (can('locaux.export') ? partial('export', ['route' => 'locaux.export'
                     <a class="text-body-secondary" href="<?= e(url('locaux.show', ['id' => $l['id']])) ?>">+ <?= (int) $l['nb_occupants'] - $max ?> autre(s)</a>
                 <?php elseif (!$occ): ?><span class="badge text-bg-light border">Libre</span><?php endif; ?>
             </td>
+            <?php if ($voitBiens): ?>
             <td class="text-end"><?= (int) $l['nb_biens'] ?></td>
             <td class="text-end text-nowrap"><?= money($l['valeur_biens'], false) ?></td>
+            <?php endif; ?>
             <td class="text-end text-nowrap">
                 <a class="btn btn-sm btn-outline-primary" href="<?= e(url('locaux.show', ['id' => $l['id']])) ?>"><i class="bi bi-eye"></i></a>
                 <?php if (can('locaux.edit')): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e(url('locaux.edit', ['id' => $l['id']])) ?>"><i class="bi bi-pencil"></i></a><?php endif; ?>
@@ -45,7 +47,7 @@ $actions = (can('locaux.export') ? partial('export', ['route' => 'locaux.export'
             </td>
         </tr>
     <?php endforeach; ?>
-    <?php if (!$page['rows']): ?><tr><td colspan="9" class="text-center text-body-secondary py-4">Aucun local.</td></tr><?php endif; ?>
+    <?php if (!$page['rows']): ?><tr><td colspan="<?= $voitBiens ? 9 : 7 ?>" class="text-center text-body-secondary py-4">Aucun local.</td></tr><?php endif; ?>
     </tbody>
 </table></div></div>
 <?= partial('pager', ['page' => $page, 'total' => $total]) ?>

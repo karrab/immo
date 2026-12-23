@@ -71,7 +71,8 @@ final class LocauxController extends Controller
         [$w, $p, $f] = $this->filters();
         $page = $this->keyset(self::SELECT, $w, $p, 'l.code', 'code', 'l.id', 'ASC');
         $total = $this->cachedCount('locaux', 'SELECT COUNT(*) FROM locaux l' . ($w ? ' WHERE ' . implode(' AND ', $w) : ''), $p);
-        $this->render('locaux/index', ['title' => 'Locaux / Bureaux', 'page' => $page, 'filters' => $f, 'total' => $total, 'batiments' => $this->batiments()]);
+        $this->render('locaux/index', ['title' => 'Locaux / Bureaux', 'page' => $page, 'filters' => $f, 'total' => $total,
+            'batiments' => $this->batiments(), 'voitBiens' => $this->voitBiens()]);
     }
 
     public function export(): void
@@ -81,11 +82,15 @@ final class LocauxController extends Controller
         $rows = Database::all(self::SELECT . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY l.code LIMIT ' . (int) config('app.export_max'), $p);
         Audit::log('export', 'locaux', null, 'Export de la liste des locaux (' . count($rows) . ' lignes)');
         if (($_GET['format'] ?? 'pdf') === 'csv') {
-            Csv::stream('locaux_' . date('Ymd') . '.csv', ['Code', 'Nom', 'Type', 'Bâtiment', 'Étage', 'Service', 'Occupants', 'Nb biens', 'Valeur', 'Actif'],
-                array_map(static fn($r) => [$r['code'], $r['nom'], TYPES_LOCAL[$r['type']] ?? $r['type'], $r['batiment'], $r['etage'], $r['service'],
-                    implode(', ', array_map(static fn($o) => $o[1], self::occupants($r['occupants']))), $r['nb_biens'], number_format((float) $r['valeur_biens'], 2, ',', ''), $r['actif'] ? 'Oui' : 'Non'], $rows));
+            $vb = $this->voitBiens();
+            Csv::stream('locaux_' . date('Ymd') . '.csv', array_merge(['Code', 'Nom', 'Type', 'Bâtiment', 'Étage', 'Service', 'Occupants'], $vb ? ['Nb biens', 'Valeur'] : [], ['Actif']),
+                array_map(static fn($r) => array_merge(
+                    [$r['code'], $r['nom'], TYPES_LOCAL[$r['type']] ?? $r['type'], $r['batiment'], $r['etage'], $r['service'],
+                     implode(', ', array_map(static fn($o) => $o[1], self::occupants($r['occupants'])))],
+                    $vb ? [$r['nb_biens'], number_format((float) $r['valeur_biens'], 2, ',', '')] : [],
+                    [$r['actif'] ? 'Oui' : 'Non']), $rows));
         }
-        $html = View::render('pdf/locaux_liste', ['title' => 'Liste des locaux', 'rows' => $rows], 'layout/pdf');
+        $html = View::render('pdf/locaux_liste', ['title' => 'Liste des locaux', 'rows' => $rows, 'voitBiens' => $this->voitBiens()], 'layout/pdf');
         Pdf::stream($html, 'locaux_' . date('Ymd') . '.pdf', 'landscape', !empty($_GET['inline']));
     }
 
@@ -99,6 +104,12 @@ final class LocauxController extends Controller
     {
         $this->authorize('locaux.view');
         $local = $this->find((int) $this->qint('id'));
+        $employes = Database::all('SELECT id, matricule, nom, prenom, fonction FROM employes WHERE local_id = ? AND actif = 1 ORDER BY nom', [$local['id']]);
+        if (!$this->voitBiens()) {
+            // Employé : fiche du local et occupants uniquement
+            $this->render('locaux/show', ['title' => 'Local ' . $local['code'], 'local' => $local, 'employes' => $employes, 'voitBiens' => false]);
+            return;
+        }
         // Biens du local limités au périmètre de l'utilisateur (tout / son service / ses biens)
         [$w, $p] = $this->biensDuLocal((int) $local['id']);
         $select = "SELECT b.id, b.code_inventaire, b.designation, b.etat, b.statut, b.valeur_acquisition, c.libelle AS categorie,
@@ -109,8 +120,17 @@ final class LocauxController extends Controller
         $stats = Database::one('SELECT COUNT(*) AS nb, COALESCE(SUM(b.valeur_acquisition),0) AS valeur
                                   FROM biens b LEFT JOIN locaux l ON l.id = b.local_id LEFT JOIN employes e ON e.id = b.employe_id
                                  WHERE ' . implode(' AND ', $w), $p);
-        $employes = Database::all('SELECT id, matricule, nom, prenom, fonction FROM employes WHERE local_id = ? AND actif = 1 ORDER BY nom', [$local['id']]);
-        $this->render('locaux/show', ['title' => 'Local ' . $local['code'], 'local' => $local, 'page' => $page, 'stats' => $stats, 'employes' => $employes]);
+        $this->render('locaux/show', ['title' => 'Local ' . $local['code'], 'local' => $local, 'page' => $page, 'stats' => $stats,
+            'employes' => $employes, 'voitBiens' => true]);
+    }
+
+    /**
+     * Les biens d'un local ne sont visibles qu'en vision globale ou par un chef de service.
+     * Un employé consulte uniquement la liste des locaux (pas leur contenu).
+     */
+    private function voitBiens(): bool
+    {
+        return in_array(Scope::current()[0], [Scope::ALL, Scope::SERVICE], true);
     }
 
     private function biensDuLocal(int $localId): array
@@ -125,6 +145,9 @@ final class LocauxController extends Controller
     public function inventaire(): void
     {
         $this->authorize('locaux.export');
+        if (!$this->voitBiens()) {
+            $this->authorize('biens.view_all'); // un employé ne consulte pas le contenu des locaux
+        }
         $local = $this->find((int) $this->qint('id'));
         [$w, $p] = $this->biensDuLocal((int) $local['id']);
         $rows = Database::all(

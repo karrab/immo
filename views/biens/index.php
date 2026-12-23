@@ -72,6 +72,7 @@ $actions = (can('biens.export') ? partial('export', ['route' => 'biens.export'])
                 <th><?= sort_link('designation', 'Désignation') ?></th>
                 <th>Catégorie</th>
                 <th>Local</th>
+                <th>Occupant</th>
                 <th>Détenteur</th>
                 <th><?= sort_link('date', 'Acquisition') ?></th>
                 <th class="text-end"><?= sort_link('valeur', 'Valeur') ?></th>
@@ -85,9 +86,10 @@ $actions = (can('biens.export') ? partial('export', ['route' => 'biens.export'])
                     <td><?= e($b['designation']) ?><div class="small text-body-secondary"><?= e(trim($b['marque'] . ' ' . $b['modele'])) ?><?= $b['numero_serie'] ? ' · S/N ' . e($b['numero_serie']) : '' ?></div></td>
                     <td class="small"><?= e($b['categorie']) ?></td>
                     <td class="small text-nowrap"><?php if ($b['local_id']): ?><a href="<?= e(url('locaux.show', ['id' => $b['local_id']])) ?>"><?= e($b['local_code']) ?></a><?php else: ?><span class="text-body-secondary">—</span><?php endif; ?></td>
+                    <td class="small"><?php $occ = occupants_local($b['local_id'] ? (int) $b['local_id'] : null); ?><?= $occ ? e(implode(', ', $occ)) : '<span class="text-body-secondary">—</span>' ?></td>
                     <td class="small"><?php if ($b['employe_id']): ?><a href="<?= e(url('employes.show', ['id' => $b['employe_id']])) ?>"><?= e($b['employe']) ?></a><?php endif; ?></td>
                     <td class="text-nowrap"><?= date_fr($b['date_acquisition']) ?></td>
-                    <td class="text-end text-nowrap"><?= money($b['valeur_acquisition'], false) ?></td>
+                    <td class="text-end text-nowrap"><?= (float) $b['valeur_acquisition'] > 0 ? money($b['valeur_acquisition'], false) : '<span class="text-body-secondary small">Non renseignée</span>' ?></td>
                     <td><?= badge(ETATS_BIEN, $b['etat']) ?></td>
                     <td><?= badge(STATUTS_BIEN, $b['statut']) ?></td>
                     <td class="text-end text-nowrap d-print-none">
@@ -98,7 +100,7 @@ $actions = (can('biens.export') ? partial('export', ['route' => 'biens.export'])
                     </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$page['rows']): ?><tr><td colspan="10" class="text-center text-body-secondary py-4">Aucun bien ne correspond aux critères.</td></tr><?php endif; ?>
+            <?php if (!$page['rows']): ?><tr><td colspan="11" class="text-center text-body-secondary py-4">Aucun bien ne correspond aux critères.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

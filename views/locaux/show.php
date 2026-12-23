@@ -18,13 +18,17 @@ if (can('locaux.delete')) $actions .= partial('delete', ['route' => 'locaux.dele
         <div class="col-md-4"><dt>Description</dt><dd><?= e($l['description']) ?: '—' ?></dd></div>
     </dl></div></div></div>
     <div class="col-lg-4"><div class="card h-100"><div class="card-body">
+        <?php if ($voitBiens): ?>
         <div class="d-flex justify-content-between"><span>Biens présents</span><strong><?= (int) $stats['nb'] ?></strong></div>
         <div class="d-flex justify-content-between"><span>Valeur totale</span><strong><?= money($stats['valeur']) ?></strong></div>
-        <hr><div class="small fw-semibold mb-1">Occupants</div>
-        <?php foreach ($employes as $e): ?><div class="small"><a href="<?= e(url('employes.show', ['id' => $e['id']])) ?>"><?= e($e['nom'] . ' ' . $e['prenom']) ?></a> <span class="text-body-secondary"><?= e($e['fonction']) ?></span></div><?php endforeach; ?>
+        <hr>
+        <?php endif; ?>
+        <div class="small fw-semibold mb-1">Occupants</div>
+        <?php foreach ($employes as $e): ?><div class="small"><?= can('employes.view') ? '<a href="' . e(url('employes.show', ['id' => $e['id']])) . '">' . e($e['nom'] . ' ' . $e['prenom']) . '</a>' : e($e['nom'] . ' ' . $e['prenom']) ?> <span class="text-body-secondary"><?= e($e['fonction']) ?></span></div><?php endforeach; ?>
         <?php if (!$employes): ?><div class="small text-body-secondary">Aucun</div><?php endif; ?>
     </div></div></div>
 </div>
+<?php if ($voitBiens): ?>
 <div class="card"><div class="card-header"><i class="bi bi-box-seam me-1"></i> Biens présents dans ce local</div>
 <div class="table-responsive"><table class="table table-hover mb-0">
     <thead><tr><th>Code</th><th>Désignation</th><th>Catégorie</th><th>Détenteur</th><th class="text-end">Valeur</th><th>État</th><th>Statut</th></tr></thead>
@@ -38,3 +42,4 @@ if (can('locaux.delete')) $actions .= partial('delete', ['route' => 'locaux.dele
     </tbody>
 </table></div></div>
 <?= partial('pager', ['page' => $page, 'total' => $stats['nb']]) ?>
+<?php endif; ?>

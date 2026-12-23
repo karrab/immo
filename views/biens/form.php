@@ -72,8 +72,8 @@ $v = static fn(string $k) => e($b[$k] ?? '');
                         <?= field_error($errors, 'date_mise_service') ?>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Valeur d'acquisition (<?= e(config('app.devise')) ?>) <span class="text-danger">*</span></label>
-                        <input type="number" step="0.01" min="0" class="form-control<?= invalid($errors, 'valeur_acquisition') ?>" name="valeur_acquisition" value="<?= $v('valeur_acquisition') ?>" required>
+                        <label class="form-label">Valeur d'acquisition (<?= e(config('app.devise')) ?>)</label>
+                        <input type="number" step="0.01" min="0" class="form-control<?= invalid($errors, 'valeur_acquisition') ?>" name="valeur_acquisition" value="<?= (float) ($b['valeur_acquisition'] ?? 0) > 0 ? $v('valeur_acquisition') : '' ?>" placeholder="Facultatif">
                         <?= field_error($errors, 'valeur_acquisition') ?>
                     </div>
                     <div class="col-md-4">

@@ -27,12 +27,13 @@ $actions .= '<a class="btn btn-outline-secondary" href="' . e(url('biens.index')
                     <div class="col-md-4"><dt>Fournisseur / facture</dt><dd><?= e($b['fournisseur']) ?: '—' ?><?= $b['numero_facture'] ? ' · ' . e($b['numero_facture']) : '' ?></dd></div>
                     <div class="col-md-4"><dt>Date d'acquisition</dt><dd><?= date_fr($b['date_acquisition']) ?></dd></div>
                     <div class="col-md-4"><dt>Mise en service</dt><dd><?= date_fr($b['date_mise_service']) ?: '—' ?></dd></div>
-                    <div class="col-md-4"><dt>Valeur d'acquisition</dt><dd class="fw-semibold"><?= money($b['valeur_acquisition']) ?></dd></div>
+                    <div class="col-md-4"><dt>Valeur d'acquisition</dt><dd class="fw-semibold"><?= valeur($b['valeur_acquisition']) ?></dd></div>
                     <?php if ($b['observations']): ?><div class="col-12"><dt>Observations</dt><dd><?= nl2br(e($b['observations'])) ?></dd></div><?php endif; ?>
                 </dl>
             </div>
         </div>
 
+        <?php if ((float) $b['valeur_acquisition'] > 0): ?>
         <div class="card mb-3">
             <div class="card-header"><i class="bi bi-graph-down me-1"></i> Plan d'amortissement
                 <span class="small text-body-secondary">— <?= e(label(METHODES_AMORT, $plan['methode'])) ?>, <?= (int) $b['duree_amortissement'] ?> ans, taux <?= number_format($plan['taux'], 2, ',', ' ') ?> %</span></div>
@@ -51,6 +52,11 @@ $actions .= '<a class="btn btn-outline-secondary" href="' . e(url('biens.index')
             </table></div>
         </div>
 
+        <?php else: ?>
+        <div class="alert alert-secondary"><i class="bi bi-info-circle"></i> Valeur d'acquisition non renseignée : le plan d'amortissement n'est pas calculé.
+            <?php if (can('biens.edit')): ?><a href="<?= e(url('biens.edit', ['id' => $b['id']])) ?>">Renseigner la valeur</a><?php endif; ?></div>
+        <?php endif; ?>
+
         <?php if ($transferts): ?>
         <div class="card mb-3">
             <div class="card-header"><i class="bi bi-arrow-left-right me-1"></i> Transferts</div>
@@ -66,6 +72,7 @@ $actions .= '<a class="btn btn-outline-secondary" href="' . e(url('biens.index')
     </div>
 
     <div class="col-xl-4">
+        <?php if ((float) $b['valeur_acquisition'] > 0): ?>
         <div class="card mb-3">
             <div class="card-header"><i class="bi bi-calculator me-1"></i> Situation au 31/12/<?= $situation['annee'] ?></div>
             <ul class="list-group list-group-flush">
@@ -75,6 +82,7 @@ $actions .= '<a class="btn btn-outline-secondary" href="' . e(url('biens.index')
                 <li class="list-group-item d-flex justify-content-between bg-primary-subtle"><span>Valeur nette comptable</span><strong><?= money($situation['vnc']) ?></strong></li>
             </ul>
         </div>
+        <?php endif; ?>
         <div class="card mb-3">
             <div class="card-header"><i class="bi bi-geo-alt me-1"></i> Localisation</div>
             <div class="card-body">

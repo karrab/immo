@@ -68,9 +68,9 @@ SELECT 4, id FROM permissions WHERE code IN
  ('dashboard.view','biens.view','biens.export','locaux.view','employes.view','employes.export','services.view',
   'transferts.view','transferts.create','transferts.validate','transferts.export');
 
--- Employé : ses biens uniquement
+-- Employé : ses biens uniquement + liste des locaux (sans leur contenu)
 INSERT INTO role_permissions (role_id, permission_id)
-SELECT 5, id FROM permissions WHERE code IN ('dashboard.view','biens.view','biens.export');
+SELECT 5, id FROM permissions WHERE code IN ('dashboard.view','biens.view','biens.export','locaux.view');
 
 INSERT INTO users (username, password_hash, nom_complet, email, role_id) VALUES
 ('admin', '$2y$10$JxaJJDGdZbl9GIPkCcHemepT2X38rq/7BeONocmiOkgoH/nWW3yiC', 'Administrateur système', 'admin@example.local', 1);
